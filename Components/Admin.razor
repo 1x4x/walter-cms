@@ -1,0 +1,145 @@
+@page "/walter"
+@page "/walter/{Id:guid}"
+@attribute [Authorize]
+@inject CmsStore Store
+@inject SiteTemplates Templates
+
+<PageTitle>Pages | Walter</PageTitle>
+<header class="topbar">
+    <a class="brand" href="/walter">Walter<span>.</span></a>
+    <div class="actions">
+        <a href="/">View site</a>
+        <form method="post" action="/walter/logout">
+            <AntiforgeryToken />
+            <button>Sign out</button>
+        </form>
+    </div>
+</header>
+<main class="workspace">
+    <aside class="sidebar">
+        <div class="row"><h2>Pages</h2><a class="button" href="/walter">New page</a></div>
+        @foreach (var page in pages.OrderBy(page => page.MenuOrder).ThenBy(page => page.Title))
+        {
+            <a class="page-link @(page.Id == Id ? "selected" : "")" href="/walter/@(page.Id)"
+               aria-current="@(page.Id == Id ? "page" : null)">
+                <strong>@(page.Title)</strong>
+                <small>@CmsStore.Url(page) · @(page.Published ? "Published" : "Draft")</small>
+            </a>
+        }
+        @if (pages.Count == 0)
+        {
+            <p class="muted">No pages yet.</p>
+        }
+    </aside>
+    <article class="editor">
+        @if (Error is not null)
+        {
+            <p class="notice error" role="alert">@Error</p>
+        }
+        else if (Saved is not null)
+        {
+            <p class="notice" role="status">Changes saved.</p>
+        }
+
+        @if (Id.HasValue && current is null)
+        {
+            <h1>Page unavailable</h1>
+            <a href="/walter">Back to pages</a>
+        }
+        else
+        {
+            <div class="row">
+                <h1>@(current?.Title ?? "New page")</h1>
+                @if (current is { Published: true })
+                {
+                    <a href="@CmsStore.Url(current)">View page</a>
+                }
+            </div>
+            <form method="post" action="/walter/save" class="panel stack">
+                <AntiforgeryToken />
+                <input type="hidden" name="page" value="@current?.Id" />
+                <input type="hidden" name="revision" value="@current?.Revision" />
+                <div class="fields">
+                    <label>Title <input name="title" value="@current?.Title" maxlength="120" required /></label>
+                    <label>Slug <input name="slug" value="@current?.Slug" maxlength="80" required
+                        placeholder="about-us" aria-describedby="slug-hint" /></label>
+                    <label>Template
+                        <select name="template">
+                            @foreach (var name in templateNames)
+                            {
+                                <option value="@name" selected="@(name == (current?.Template ?? "studio"))">@name</option>
+                            }
+                        </select>
+                    </label>
+                    <label>Menu position <input type="number" name="menuOrder" value="@(current?.MenuOrder ?? 0)" required /></label>
+                </div>
+                <small id="slug-hint">Use <code>home</code> for the site root. Menu positions sort from low to high.</small>
+                <div class="actions">
+                    <label class="check"><input type="checkbox" name="published" checked="@(current?.Published ?? false)" /> Published</label>
+                    <label class="check"><input type="checkbox" name="showInMenu" checked="@(current?.ShowInMenu ?? true)" /> Show in navigation</label>
+                </div>
+                <div><button name="operation" value="@(current is null ? "create" : "page")" class="primary">@(current is null ? "Create page" : "Save page")</button></div>
+            </form>
+        }
+
+        @if (current is not null)
+        {
+            <section class="block-list">
+                <h2>Content blocks</h2>
+                @for (var index = 0; index < current.Blocks.Count; index++)
+                {
+                    var block = current.Blocks[index];
+                    <form method="post" action="/walter/save" class="panel stack">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="page" value="@current.Id" />
+                        <input type="hidden" name="revision" value="@current.Revision" />
+                        <input type="hidden" name="block" value="@block.Id" />
+                        <label>Heading <input name="heading" value="@block.Heading" maxlength="120" /></label>
+                        <label>Body <textarea name="content" rows="4" maxlength="20000">@block.Content</textarea></label>
+                        <div class="actions">
+                            <button name="operation" value="block" class="primary">Save block</button>
+                            <button name="operation" value="up" disabled="@(index == 0)">Move up</button>
+                            <button name="operation" value="down" disabled="@(index == current.Blocks.Count - 1)">Move down</button>
+                            <button name="operation" value="delete-block" class="danger"
+                                onclick="return confirm('Delete this block?')">Delete block</button>
+                        </div>
+                    </form>
+                }
+                <form method="post" action="/walter/save" class="panel stack">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="page" value="@current.Id" />
+                    <input type="hidden" name="revision" value="@current.Revision" />
+                    <h3>Add block</h3>
+                    <label>Heading <input name="heading" maxlength="120" /></label>
+                    <label>Body <textarea name="content" rows="4" maxlength="20000"></textarea></label>
+                    <div><button name="operation" value="add-block">Add block</button></div>
+                </form>
+            </section>
+            <form method="post" action="/walter/save" class="delete-page">
+                <AntiforgeryToken />
+                <input type="hidden" name="page" value="@current.Id" />
+                <input type="hidden" name="revision" value="@current.Revision" />
+                <button name="operation" value="delete-page" class="danger"
+                    onclick="return confirm('Delete this page and all of its blocks?')">Delete page</button>
+            </form>
+        }
+    </article>
+</main>
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? Saved { get; set; }
+
+    private List<CmsPage> pages = [];
+    private string[] templateNames = [];
+    private CmsPage? current;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        pages = await Store.ReadAsync();
+        templateNames = Templates.Names();
+        current = pages.Find(page => page.Id == Id);
+    }
+}
+

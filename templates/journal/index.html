@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <style>
+    :root { color-scheme: dark; font-family: Georgia, serif; background: #1b1815; color: #f4eadd; }
+    body { width: min(66ch, calc(100% - 3rem)); margin-inline: auto; }
+    nav { display: flex; flex-wrap: wrap; gap: 1.2rem; padding-block: 1.5rem; border-bottom: 1px solid #625043; }
+    a { color: #f4bb8e; text-underline-offset: .25em; }
+    a[aria-current] { font-weight: bold; }
+    main { padding-block: 4rem; overflow-wrap: anywhere; }
+    h1 { font-size: clamp(3rem, 8vw, 6rem); font-weight: normal; margin: 0 0 2rem; }
+    article { border-top: 1px solid #625043; padding-block: 1.25rem; }
+    p { font-size: 1.15rem; line-height: 1.65; }
+  </style>
+</head>
+<body>
+  <header><nav aria-label="Main navigation">{{navigation}}</nav></header>
+  <main><h1>{{title}}</h1>{{blocks}}</main>
+</body>
+</html>
